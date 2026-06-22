@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>India Fixed Income Portfolio Builder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f6f3;--surface:#fff;--surface2:#f1f0eb;
+  --border:rgba(0,0,0,.10);--border2:rgba(0,0,0,.18);
+  --text:#1a1a18;--text2:#5c5b57;--text3:#9b9a95;
+  --blue:#378ADD;--blue-bg:#E6F1FB;--blue-dk:#0C447C;
+  --green:#1D9E75;--green-bg:#E1F5EE;--green-dk:#085041;
+  --amber:#BA7517;--amber-bg:#FAEEDA;--amber-dk:#633806;
+  --red:#E24B4a;--red-bg:#FCEBEB;--red-dk:#791F1F;
+  --purple:#7F77DD;--purple-bg:#EEEDFE;--purple-dk:#3C3489;
+  --radius:10px;--radius-sm:6px;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
+.app-shell{display:grid;grid-template-columns:296px 1fr;min-height:100vh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.main{overflow-x:hidden}
+
+/* Sidebar */
+.sb-header{padding:16px 18px 14px;border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:9px}
+.logo-icon{width:30px;height:30px;background:var(--blue-bg);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.logo-title{font-size:13px;font-weight:600;line-height:1.2}
+.logo-sub{font-size:10px;color:var(--text3)}
+.sb-section{padding:14px 18px;border-bottom:1px solid var(--border)}
+.sb-section-title{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.field-group{margin-bottom:11px}
+.field-label{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px;display:block}
+select,input[type=number],input[type=text]{width:100%;padding:7px 10px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-size:12px;font-family:var(--font);appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%239b9a95' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center}
+input[type=number],input[type=text]{background-image:none}
+select:focus,input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(55,138,221,.12)}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:5px 0}
+.toggle-label{font-size:12px;color:var(--text2)}
+.toggle{position:relative;display:inline-block;width:34px;height:18px}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--border2);border-radius:18px;cursor:pointer;transition:.2s}
+.toggle-slider::before{content:'';position:absolute;width:12px;height:12px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.toggle input:checked+.toggle-slider{background:var(--blue)}
+.toggle input:checked+.toggle-slider::before{transform:translateX(16px)}
+
+/* LLM panel */
+.llm-provider-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+.provider-btn{background:var(--surface2);border:1.5px solid transparent;border-radius:var(--radius-sm);padding:8px 6px;font-size:11px;font-weight:500;color:var(--text2);cursor:pointer;text-align:center;transition:.15s;line-height:1.3}
+.provider-btn:hover{border-color:var(--border2)}
+.provider-btn.active{border-color:var(--blue);background:var(--blue-bg);color:var(--blue-dk)}
+.provider-btn .pb-icon{font-size:16px;display:block;margin-bottom:3px}
+.provider-btn .pb-label{font-size:10px;font-weight:600;display:block}
+.provider-btn .pb-sub{font-size:9px;color:var(--text3);display:block;margin-top:1px}
+.status-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-right:4px;flex-shrink:0}
+.dot-green{background:#1D9E75}.dot-amber{background:#BA7517}.dot-red{background:#E24B4A}.dot-gray{background:#888}
+.model-select-row{margin-top:8px}
+.ollama-status-row{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);margin-top:6px;padding:6px 8px;background:var(--surface2);border-radius:var(--radius-sm)}
+.model-chip{display:inline-flex;align-items:center;gap:4px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:3px 7px;font-size:10px;font-family:monospace;color:var(--text2);margin:2px;cursor:pointer;transition:.1s}
+.model-chip:hover{border-color:var(--blue);color:var(--blue-dk)}
+.model-chip.active{background:var(--blue-bg);border-color:var(--blue);color:var(--blue-dk);font-weight:600}
+.model-chips-wrap{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px}
+
+/* Build button */
+.build-btn{width:100%;padding:10px;border:none;border-radius:var(--radius-sm);background:var(--blue);color:#fff;font-size:13px;font-weight:500;cursor:pointer;font-family:var(--font);transition:background .15s;display:flex;align-items:center;justify-content:center;gap:7px;margin-top:4px}
+.build-btn:hover{background:var(--blue-dk)}
+.build-btn:disabled{background:var(--border2);cursor:not-allowed}
+
+.sb-footer{padding:12px 18px;border-top:1px solid var(--border);font-size:10px;color:var(--text3);line-height:1.5;margin-top:auto}
+
+/* Main */
+.main-header{padding:16px 24px 0;border-bottom:1px solid var(--border);background:var(--surface)}
+.main-header-inner{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;flex-wrap:wrap;gap:8px}
+.tab-bar{display:flex}
+.tab{padding:9px 14px;font-size:12px;font-weight:500;color:var(--text3);cursor:pointer;border:none;border-bottom:2px solid transparent;background:none;font-family:var(--font);transition:color .15s}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+.main-content{padding:20px 24px}
+
+/* States */
+.state-box{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:380px;color:var(--text3);gap:12px;text-align:center}
+.state-box p{font-size:13px;max-width:360px;line-height:1.6}
+.spinner{border:2px solid var(--border2);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Metrics */
+.metrics-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:20px}
+.metric-card{background:var(--surface2);border-radius:var(--radius-sm);padding:11px 13px}
+.metric-label{font-size:10px;color:var(--text3);font-weight:500;text-transform:uppercase;letter-spacing:.04em;margin-bottom:3px}
+.metric-value{font-size:19px;font-weight:600}
+.metric-sub{font-size:10px;color:var(--text3);margin-top:1px}
+
+/* Alloc bar */
+.alloc-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:18px}
+.alloc-bar{display:flex;height:20px;border-radius:5px;overflow:hidden;gap:2px;margin:8px 0 10px}
+.alloc-legend{display:flex;flex-wrap:wrap;gap:6px 14px}
+.leg-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.leg-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+
+/* Holdings table */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:18px}
+.holdings-table{width:100%;border-collapse:collapse}
+.holdings-table th{font-size:10px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;padding:7px 11px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+.holdings-table th:not(:first-child){text-align:right}
+.holdings-table td{padding:10px 11px;border-bottom:1px solid var(--border);vertical-align:middle}
+.holdings-table td:not(:first-child){text-align:right}
+.holdings-table tr:last-child td{border-bottom:none}
+.holdings-table tbody tr:hover{background:var(--surface2)}
+.inst-name{font-weight:500;font-size:12px;margin-bottom:2px}
+.inst-isin{font-size:10px;font-family:monospace;color:var(--blue)}
+.badge{font-size:9px;font-weight:500;padding:2px 6px;border-radius:3px;white-space:nowrap;display:inline-block}
+.badge-gsec{background:#E6F1FB;color:#0C447C}.badge-tbill{background:#E1F5EE;color:#085041}
+.badge-sdl{background:#EAF3DE;color:#27500A}.badge-psu{background:#FAEEDA;color:#633806}
+.badge-ncd{background:#FAECE7;color:#712B13}.badge-mf{background:#EEEDFE;color:#3C3489}
+.badge-fd{background:#FBEAF0;color:#72243E}.badge-ss{background:#F1EFE8;color:#444441}
+.badge-sgb{background:#FAC775;color:#412402}.badge-invit{background:#D3D1C7;color:#2C2C2A}
+.badge-sub{background:#FCEBEB;color:#791F1F}.badge-mld{background:#F4C0D1;color:#4B1528}
+.wbar-bg{background:var(--surface2);border-radius:3px;height:5px;overflow:hidden;min-width:60px}
+.wbar-fill{height:100%;border-radius:3px;background:var(--blue)}
+.yield-val{font-size:12px;font-weight:600;color:var(--green-dk)}
+.rating-sov{color:#085041;font-weight:500;font-size:10px}.rating-aaa{color:#0C447C;font-weight:500;font-size:10px}
+.rating-aa{color:#633806;font-weight:500;font-size:10px}.rating-a{color:#712B13;font-weight:500;font-size:10px}
+.rating-hy{color:#791F1F;font-weight:500;font-size:10px}
+.tag-nri{background:#E1F5EE;color:#085041;font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px}
+.tag-res{background:#F1EFE8;color:#444441;font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px}
+
+/* Charts */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.chart-title{font-size:11px;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px}
+.chart-wrap{position:relative;width:100%}
+.donut-wrap{position:relative}
+.donut-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.donut-cv{font-size:18px;font-weight:600;color:var(--text)}
+.donut-cl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em}
+
+/* AI */
+.ai-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px}
+.ai-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.ai-avatar{width:30px;height:30px;background:var(--purple-bg);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.ai-title{font-size:13px;font-weight:600}
+.ai-sub{font-size:10px;color:var(--text3)}
+.ai-provider-badge{font-size:10px;font-weight:500;padding:2px 8px;border-radius:4px;margin-left:8px}
+.ai-body{font-size:13px;line-height:1.75;color:var(--text2)}
+.ai-body p+p{margin-top:9px}
+.ai-loading{display:flex;align-items:center;gap:9px;color:var(--text3);font-size:12px}
+
+/* Tax */
+.tax-table{width:100%;border-collapse:collapse}
+.tax-table th{font-size:10px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;padding:7px 11px;border-bottom:1px solid var(--border)}
+.tax-table td{padding:9px 11px;border-bottom:1px solid var(--border);font-size:12px}
+.tax-table tr:last-child td{border-bottom:none}
+.tax-note{margin-top:14px;padding:11px 13px;background:var(--amber-bg);border-radius:var(--radius-sm);font-size:11px;color:var(--amber-dk);line-height:1.65}
+
+/* Warnings */
+.warning-item{display:flex;gap:8px;padding:8px 12px;background:var(--amber-bg);border-radius:var(--radius-sm);border-left:3px solid var(--amber);font-size:11px;color:var(--amber-dk);line-height:1.5;margin-bottom:7px}
+
+/* Profile pills */
+.ppill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:500}
+.pp-c{background:#E1F5EE;color:#085041}.pp-m{background:#E6F1FB;color:#0C447C}
+.pp-b{background:#FAEEDA;color:#633806}.pp-g{background:#FBEAF0;color:#72243E}
+.pp-a{background:#FCEBEB;color:#791F1F}
+
+/* Ollama model recommendation cards */
+.rec-grid{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+.rec-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 10px;cursor:pointer;transition:.15s}
+.rec-card:hover{border-color:var(--blue)}
+.rec-card.recommended{border-color:var(--green);background:var(--green-bg)}
+.rec-card .rc-model{font-family:monospace;font-size:11px;font-weight:600;color:var(--text)}
+.rec-card .rc-why{font-size:10px;color:var(--text2);margin-top:2px;line-height:1.4}
+.rec-card .rc-meta{display:flex;gap:8px;margin-top:4px;font-size:9px;color:var(--text3)}
+.rc-badge{font-size:9px;font-weight:500;padding:1px 5px;border-radius:3px}
+.rc-avail{background:#E1F5EE;color:#085041}.rc-pull{background:#FAEEDA;color:#633806}
+
+@media(max-width:900px){.app-shell{grid-template-columns:1fr}.sidebar{position:static;height:auto}.charts-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar">
+  <div class="sb-header">
+    <div class="logo">
+      <div class="logo-icon">🇮🇳</div>
+      <div><div class="logo-title">India Fixed Income</div><div class="logo-sub">AI Portfolio Builder v2</div></div>
+    </div>
+  </div>
+
+  <!-- LLM section -->
+  <div class="sb-section">
+    <div class="sb-section-title">
+      <span>🤖</span> LLM provider
+      <span id="llm-status-dot" class="status-dot dot-gray" style="margin-left:auto"></span>
+    </div>
+    <div class="llm-provider-grid">
+      <button class="provider-btn active" id="btn-ollama" onclick="selectProvider('ollama')">
+        <span class="pb-icon">🦙</span>
+        <span class="pb-label">Ollama</span>
+        <span class="pb-sub">Local · Private</span>
+      </button>
+      <button class="provider-btn" id="btn-anthropic" onclick="selectProvider('anthropic')">
+        <span class="pb-icon">☁️</span>
+        <span class="pb-label">Claude</span>
+        <span class="pb-sub">Anthropic</span>
+      </button>
+      <button class="provider-btn" id="btn-openai" onclick="selectProvider('openai')">
+        <span class="pb-icon">⚡</span>
+        <span class="pb-label">OpenAI</span>
+        <span class="pb-sub">or LM Studio</span>
+      </button>
+    </div>
+
+    <!-- Ollama panel -->
+    <div id="panel-ollama">
+      <div class="ollama-status-row" id="ollama-status-row">
+        <span class="status-dot dot-gray" id="ollama-dot"></span>
+        <span id="ollama-status-text">Checking Ollama…</span>
+      </div>
+      <div style="font-size:10px;color:var(--text3);margin-top:7px;margin-bottom:4px;font-weight:500">Select model</div>
+      <div class="model-chips-wrap" id="model-chips"></div>
+      <div style="font-size:10px;color:var(--text3);margin-top:8px">
+        Recommended for this task:
+        <div class="rec-grid" id="rec-cards"></div>
+      </div>
+    </div>
+
+    <!-- Anthropic panel -->
+    <div id="panel-anthropic" style="display:none">
+      <div class="field-group" style="margin-top:8px">
+        <label class="field-label">Claude model</label>
+        <select id="anthropic-model">
+          <option value="claude-opus-4-6">claude-opus-4-6 (best)</option>
+          <option value="claude-sonnet-4-6">claude-sonnet-4-6 (faster)</option>
+        </select>
+      </div>
+      <div class="ollama-status-row" id="anthropic-status-row">
+        <span class="status-dot" id="anthropic-dot"></span>
+        <span id="anthropic-status-text">Set ANTHROPIC_API_KEY in server env</span>
+      </div>
+    </div>
+
+    <!-- OpenAI panel -->
+    <div id="panel-openai" style="display:none">
+      <div class="field-group" style="margin-top:8px">
+        <label class="field-label">Model name</label>
+        <input type="text" id="openai-model" value="gpt-4o" placeholder="gpt-4o or local model">
+      </div>
+      <div class="field-group">
+        <label class="field-label">Base URL (LM Studio etc.)</label>
+        <input type="text" id="openai-url" value="https://api.openai.com/v1" placeholder="http://localhost:1234/v1">
+      </div>
+      <div class="ollama-status-row">
+        <span class="status-dot dot-amber"></span>
+        <span style="font-size:10px">Set OPENAI_API_KEY in server env</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Portfolio inputs -->
+  <div class="sb-section">
+    <div class="sb-section-title">📊 Portfolio inputs</div>
+    <div class="field-group">
+      <label class="field-label">Risk profile</label>
+      <select id="risk_profile">
+        <option value="conservative">Conservative — Rakshak</option>
+        <option value="moderate" selected>Moderate — Santulit</option>
+        <option value="balanced">Balanced — Vikassheel</option>
+        <option value="growth">Growth — Labhdayak</option>
+        <option value="aggressive">Aggressive — Utsahi</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Investment (₹)</label>
+      <input type="number" id="investment_amount_inr" value="1000000" min="10000" step="10000">
+    </div>
+    <div class="field-group">
+      <label class="field-label">Horizon</label>
+      <select id="horizon">
+        <option value="short">Short — 1 to 3 years</option>
+        <option value="medium" selected>Medium — 3 to 7 years</option>
+        <option value="long">Long — 7 to 15 years</option>
+        <option value="very_long">Very long — 15+ years</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label class="field-label">RBI rate view</label>
+      <select id="rbi_rate_view">
+        <option value="hike">Rate hike cycle</option>
+        <option value="pause" selected>Rate pause / neutral</option>
+        <option value="cut">Rate cut cycle</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Tax bracket</label>
+      <select id="tax_bracket">
+        <option value="high">High — 30%+</option>
+        <option value="medium" selected>Medium — 20–30%</option>
+        <option value="low">Low / tax-exempt</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label class="field-label">Investor type</label>
+      <select id="investor_type">
+        <option value="retail" selected>Retail</option>
+        <option value="hni">HNI</option>
+        <option value="corporate">Corporate treasury</option>
+        <option value="nri">NRI investor</option>
+      </select>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">ESG / green preference</span>
+      <label class="toggle"><input type="checkbox" id="esg_preference"><span class="toggle-slider"></span></label>
+    </div>
+    <div class="toggle-row">
+      <span class="toggle-label">Include AI analysis</span>
+      <label class="toggle"><input type="checkbox" id="include_ai" checked><span class="toggle-slider"></span></label>
+    </div>
+    <button class="build-btn" id="build-btn" onclick="buildPortfolio()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+      Build portfolio
+    </button>
+    <div id="api-status" style="margin-top:8px;font-size:10px;color:var(--text3);text-align:center"></div>
+  </div>
+
+  <div class="sb-footer">
+    <div style="margin-bottom:5px;font-weight:500;color:var(--text2)">API endpoint</div>
+    <input type="text" id="api-base-url" value="http://localhost:8000" style="font-size:10px;padding:4px 7px;font-family:monospace">
+    <div style="margin-top:6px;font-size:9px">Swagger docs: <a href="http://localhost:8000/docs" target="_blank" style="color:var(--blue)">localhost:8000/docs</a></div>
+  </div>
+</aside>
+
+<!-- ══ MAIN ══ -->
+<main class="main">
+  <div class="main-header">
+    <div class="main-header-inner">
+      <div id="portfolio-title" style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:15px;font-weight:600">Portfolio dashboard</span>
+      </div>
+      <div id="portfolio-meta" style="display:flex;align-items:center;gap:8px"></div>
+    </div>
+    <div class="tab-bar" id="tab-bar" style="display:none">
+      <button class="tab active" onclick="switchTab('overview',this)">Overview</button>
+      <button class="tab" onclick="switchTab('holdings',this)">Holdings</button>
+      <button class="tab" onclick="switchTab('charts',this)">Analytics</button>
+      <button class="tab" onclick="switchTab('tax',this)">Tax impact</button>
+      <button class="tab" onclick="switchTab('ai',this)">AI analysis</button>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <div id="state-empty" class="state-box">
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".3"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+      <p>Select a risk profile and click <strong>Build portfolio</strong> to generate an AI-powered allocation across the India debt market — using your local LLM via Ollama.</p>
+    </div>
+    <div id="state-loading" class="state-box" style="display:none">
+      <div class="spinner" style="width:30px;height:30px;border-width:2px"></div>
+      <p id="loading-text">Building portfolio…</p>
+    </div>
+
+    <div id="tab-overview"  class="tab-panel" style="display:none"></div>
+    <div id="tab-holdings"  class="tab-panel" style="display:none"></div>
+    <div id="tab-charts"    class="tab-panel" style="display:none"></div>
+    <div id="tab-tax"       class="tab-panel" style="display:none"></div>
+    <div id="tab-ai"        class="tab-panel" style="display:none"></div>
+  </div>
+</main>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let currentData   = null;
+let charts        = {};
+let activeProvider = 'ollama';
+let selectedModel  = 'deepseek-r1:14b';
+
+const CAT_COLORS = {
+  'G-Sec':'#378ADD','T-Bill':'#1D9E75','SDL':'#639922','PSU Bond':'#BA7517',
+  'NCD / Corp Bond':'#D85A30','Debt Mutual Fund':'#7F77DD','Bank FD / CD':'#D4537E',
+  'Small Savings':'#888780','Sovereign Gold Bond':'#EF9F27','InvIT / REIT':'#5DCAA5',
+  'Subordinated / AT1':'#E24B4A','Structured / MLD':'#AFA9EC',
+};
+const BADGE_MAP = {
+  'G-Sec':'badge-gsec','T-Bill':'badge-tbill','SDL':'badge-sdl','PSU Bond':'badge-psu',
+  'NCD / Corp Bond':'badge-ncd','Debt Mutual Fund':'badge-mf','Bank FD / CD':'badge-fd',
+  'Small Savings':'badge-ss','Sovereign Gold Bond':'badge-sgb','InvIT / REIT':'badge-invit',
+  'Subordinated / AT1':'badge-sub','Structured / MLD':'badge-mld',
+};
+
+function base()  { return document.getElementById('api-base-url').value.replace(/\/$/,''); }
+function fmtInr(n){ return '₹'+Math.round(n).toLocaleString('en-IN'); }
+function fmtPct(n){ return n.toFixed(2)+'%'; }
+function ratingClass(r){
+  if(r.includes('SOV'))return'rating-sov';
+  if(r.includes('AAA'))return'rating-aaa';
+  if(r.includes('AA'))return'rating-aa';
+  return r.includes('A')&&!r.includes('B')?'rating-a':'rating-hy';
+}
+
+// ── LLM provider UI ────────────────────────────────────────────────────────
+function selectProvider(p){
+  activeProvider = p;
+  ['ollama','anthropic','openai'].forEach(x=>{
+    document.getElementById('btn-'+x).classList.toggle('active',x===p);
+    document.getElementById('panel-'+x).style.display = x===p?'block':'none';
+  });
+  if(p==='ollama') loadOllamaStatus();
+  if(p==='anthropic') checkAnthropicStatus();
+}
+
+async function loadOllamaStatus(){
+  const dot  = document.getElementById('ollama-dot');
+  const text = document.getElementById('ollama-status-text');
+  const llmDot = document.getElementById('llm-status-dot');
+  text.textContent = 'Checking Ollama…';
+  try{
+    const r = await fetch(base()+'/llm/status');
+    const d = await r.json();
+
+    if(d.ollama_running){
+      dot.className='status-dot dot-green';
+      llmDot.className='status-dot dot-green';
+      text.textContent = `Running · ${d.pulled_models.length} model(s) available`;
+      renderModelChips(d.pulled_models, d.recommendations);
+      renderRecCards(d.recommendations);
+    } else {
+      dot.className='status-dot dot-red';
+      llmDot.className='status-dot dot-red';
+      text.textContent = 'Ollama not running — run: ollama serve';
+      renderModelChips([], d.recommendations);
+      renderRecCards(d.recommendations);
+    }
+  }catch(e){
+    dot.className='status-dot dot-red';
+    text.textContent = 'Cannot reach API server';
+  }
+}
+
+function renderModelChips(pulled, recs){
+  const wrap = document.getElementById('model-chips');
+  // Show pulled models + recommended ones not yet pulled
+  const all = [...new Set([...pulled, ...recs.map(r=>r.model)])];
+  wrap.innerHTML = all.map(m=>{
+    const isPulled = pulled.includes(m);
+    const active = m===selectedModel;
+    return `<span class="model-chip${active?' active':''}" onclick="selectModel('${m}')" title="${isPulled?'Available locally':'Not yet pulled'}">${m}${isPulled?' ✓':' ↓'}</span>`;
+  }).join('');
+}
+
+function renderRecCards(recs){
+  const wrap = document.getElementById('rec-cards');
+  wrap.innerHTML = recs.slice(0,3).map((r,i)=>`
+    <div class="rec-card${i===0?' recommended':''}" onclick="selectModel('${r.model}')">
+      <div class="rc-model">${r.model} ${i===0?'⭐':''}</div>
+      <div class="rc-why">${r.why}</div>
+      <div class="rc-meta">
+        <span>VRAM: ${r.vram_gb}GB</span>
+        <span>Speed: ${r.speed}</span>
+        <span>Context: ${r.context_k}k</span>
+        <span class="rc-badge ${r.available?'rc-avail':'rc-pull'}">${r.available?'Ready':'Pull needed'}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function selectModel(m){
+  selectedModel = m;
+  document.querySelectorAll('.model-chip').forEach(c=>c.classList.toggle('active',c.textContent.replace(' ✓','').replace(' ↓','')==m));
+}
+
+function checkAnthropicStatus(){
+  const dot  = document.getElementById('anthropic-dot');
+  const text = document.getElementById('anthropic-status-text');
+  fetch(base()+'/llm/status').then(r=>r.json()).then(d=>{
+    if(d.env_anthropic_set){
+      dot.className='status-dot dot-green';
+      text.textContent='ANTHROPIC_API_KEY is set ✓';
+    } else {
+      dot.className='status-dot dot-amber';
+      text.textContent='Set ANTHROPIC_API_KEY in server env';
+    }
+  }).catch(()=>{dot.className='status-dot dot-gray';text.textContent='Cannot reach API';});
+}
+
+// ── Switch provider before building ───────────────────────────────────────
+async function switchLLMProvider(){
+  const payload = { provider: activeProvider };
+  if(activeProvider==='ollama') payload.model = selectedModel;
+  if(activeProvider==='anthropic') payload.model = document.getElementById('anthropic-model').value;
+  if(activeProvider==='openai'){
+    payload.model = document.getElementById('openai-model').value;
+    payload.ollama_base_url = document.getElementById('openai-url').value;
+  }
+  const r = await fetch(base()+'/llm/switch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!r.ok) throw new Error(`LLM switch failed: ${r.status}`);
+  return r.json();
+}
+
+// ── Build portfolio ────────────────────────────────────────────────────────
+async function buildPortfolio(){
+  const includeAI = document.getElementById('include_ai').checked;
+  setLoading(true, includeAI?`Building with ${activeProvider} / ${selectedModel}…`:'Building portfolio…');
+  document.getElementById('api-status').textContent='';
+  try{
+    if(includeAI) await switchLLMProvider();
+    const endpoint = includeAI?'/portfolio/build-with-ai':'/portfolio/build';
+    const payload = {
+      risk_profile:         document.getElementById('risk_profile').value,
+      investment_amount_inr:parseFloat(document.getElementById('investment_amount_inr').value),
+      horizon:              document.getElementById('horizon').value,
+      rbi_rate_view:        document.getElementById('rbi_rate_view').value,
+      tax_bracket:          document.getElementById('tax_bracket').value,
+      investor_type:        document.getElementById('investor_type').value,
+      esg_preference:       document.getElementById('esg_preference').checked,
+    };
+    const r = await fetch(base()+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(!r.ok){ const e=await r.json(); throw new Error(e.detail||`HTTP ${r.status}`); }
+    currentData = await r.json();
+    renderPortfolio(currentData);
+    document.getElementById('api-status').textContent = `✓ ${endpoint}`;
+  }catch(e){
+    setLoading(false);
+    document.getElementById('api-status').innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;
+  }
+}
+
+function setLoading(on,text){
+  document.getElementById('state-empty').style.display='none';
+  document.getElementById('state-loading').style.display=on?'flex':'none';
+  document.getElementById('loading-text').textContent=text||'Loading…';
+  document.getElementById('tab-bar').style.display=on?'none':'flex';
+  document.querySelectorAll('.tab-panel').forEach(p=>p.style.display='none');
+  document.getElementById('build-btn').disabled=on;
+}
+
+// ── Render portfolio ───────────────────────────────────────────────────────
+function renderPortfolio(data){
+  setLoading(false);
+  const pillMap={conservative:'pp-c',moderate:'pp-m',balanced:'pp-b',growth:'pp-g',aggressive:'pp-a'};
+  document.getElementById('portfolio-title').innerHTML=
+    `<span style="font-size:15px;font-weight:600">${data.profile_label}</span>
+     <span style="font-size:12px;color:var(--text3)">${data.profile_label_hindi}</span>`;
+  document.getElementById('portfolio-meta').innerHTML=
+    `<span class="ppill ${pillMap[data.request.risk_profile]||'pp-m'}">${data.profile_label}</span>`;
+
+  renderOverview(data);
+  renderHoldings(data);
+  renderCharts(data);
+  renderTax(data);
+  renderAI(data);
+
+  document.getElementById('tab-bar').style.display='flex';
+  switchTab('overview', document.querySelector('.tab'));
+}
+
+// ── Overview ───────────────────────────────────────────────────────────────
+function renderOverview(data){
+  const m=data.metrics;
+  const sorted=Object.entries(m.category_distribution).filter(([,v])=>v>0).sort(([,a],[,b])=>b-a);
+  const warnings=data.warnings.map(w=>`<div class="warning-item"><span>⚠</span>${w}</div>`).join('');
+  const bar=sorted.map(([cat,pct])=>`<div style="flex:${pct};background:${CAT_COLORS[cat]||'#888'}" title="${cat}: ${pct.toFixed(1)}%"></div>`).join('');
+  const leg=sorted.map(([cat,pct])=>`<div class="leg-item"><div class="leg-dot" style="background:${CAT_COLORS[cat]||'#888'}"></div>${cat} <strong>${pct.toFixed(1)}%</strong></div>`).join('');
+
+  document.getElementById('tab-overview').innerHTML=`
+    <div class="metrics-grid">
+      <div class="metric-card"><div class="metric-label">Portfolio value</div><div class="metric-value">${fmtInr(m.total_value_inr)}</div></div>
+      <div class="metric-card"><div class="metric-label">Weighted yield</div><div class="metric-value" style="color:var(--green-dk)">${fmtPct(m.weighted_yield_pct)}</div></div>
+      <div class="metric-card"><div class="metric-label">Annual income</div><div class="metric-value">${fmtInr(m.annual_income_inr)}</div><div class="metric-sub">estimated</div></div>
+      <div class="metric-card"><div class="metric-label">Avg duration</div><div class="metric-value">${m.weighted_duration_years.toFixed(1)}y</div></div>
+      <div class="metric-card"><div class="metric-label">Max drawdown</div><div class="metric-value" style="color:var(--red)">~${m.estimated_max_drawdown_pct.toFixed(1)}%</div></div>
+      <div class="metric-card"><div class="metric-label">Instruments</div><div class="metric-value">${m.number_of_instruments}</div></div>
+    </div>
+    <div class="alloc-section">
+      <div style="font-size:10px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">Asset class allocation</div>
+      <div class="alloc-bar">${bar}</div>
+      <div class="alloc-legend">${leg}</div>
+    </div>
+    ${warnings}
+    <div style="padding:10px 13px;background:var(--surface2);border-radius:var(--radius-sm);font-size:10px;color:var(--text3);line-height:1.6">
+      <strong style="color:var(--text2)">Disclaimers:</strong> ${data.disclaimers.join(' · ')}
+    </div>`;
+}
+
+// ── Holdings ───────────────────────────────────────────────────────────────
+function renderHoldings(data){
+  const maxW=Math.max(...data.holdings.map(h=>h.weight_pct));
+  const rows=data.holdings.map(h=>{
+    const inst=h.instrument;
+    const badge=BADGE_MAP[inst.category]||'badge-gsec';
+    const rc=ratingClass(inst.credit_rating);
+    const bw=Math.round(h.weight_pct/maxW*100);
+    return `<tr>
+      <td><div class="inst-name">${inst.name}</div>
+          <div style="display:flex;align-items:center;gap:5px;margin-top:2px">
+            <span class="badge ${badge}">${inst.category}</span>
+            <span class="inst-isin">${inst.isin_prefix}</span>
+          </div></td>
+      <td><div style="display:flex;align-items:center;gap:7px">
+            <div class="wbar-bg"><div class="wbar-fill" style="width:${bw}%"></div></div>
+            <span style="font-size:11px;font-weight:500;min-width:32px">${h.weight_pct.toFixed(1)}%</span>
+          </div></td>
+      <td style="font-size:11px">${fmtInr(h.amount_inr)}</td>
+      <td><span class="yield-val">${inst.indicative_yield.toFixed(2)}%</span></td>
+      <td style="font-size:11px;color:var(--text2)">${inst.modified_duration<1?inst.modified_duration.toFixed(2):inst.modified_duration.toFixed(1)}y</td>
+      <td><span class="${rc}">${inst.credit_rating}</span></td>
+      <td>${inst.nri_eligible?'<span class="tag-nri">NRI</span>':'<span class="tag-res">Resident</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('tab-holdings').innerHTML=`
+    <div class="table-wrap">
+      <table class="holdings-table">
+        <thead><tr><th>Instrument</th><th>Weight</th><th>Amount (₹)</th><th>Yield</th><th>Duration</th><th>Rating</th><th>NRI</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+// ── Charts ─────────────────────────────────────────────────────────────────
+function renderCharts(data){
+  Object.values(charts).forEach(c=>{try{c.destroy();}catch(e){}});charts={};
+  const m=data.metrics;
+
+  document.getElementById('tab-charts').innerHTML=`
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title">Allocation by asset class</div>
+        <div class="donut-wrap">
+          <div class="chart-wrap" style="height:200px"><canvas id="c-donut" role="img" aria-label="Donut chart by asset class"></canvas></div>
+          <div class="donut-center"><div class="donut-cv" id="donut-yield">${fmtPct(m.weighted_yield_pct)}</div><div class="donut-cl">avg yield</div></div>
+        </div>
+        <div id="donut-leg" style="display:flex;flex-wrap:wrap;gap:5px 12px;margin-top:10px;font-size:10px;color:var(--text2)"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Maturity ladder</div>
+        <div class="chart-wrap" style="height:220px"><canvas id="c-ladder" role="img" aria-label="Maturity ladder bar chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Yield vs duration</div>
+        <div class="chart-wrap" style="height:200px"><canvas id="c-bubble" role="img" aria-label="Yield vs duration bubble chart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Annual income by instrument</div>
+        <div class="chart-wrap" id="income-wrap" style="height:220px"><canvas id="c-income" role="img" aria-label="Annual income bar chart"></canvas></div>
+      </div>
+    </div>`;
+
+  // Donut
+  const catE=Object.entries(m.category_distribution).filter(([,v])=>v>0).sort(([,a],[,b])=>b-a);
+  document.getElementById('donut-leg').innerHTML=catE.map(([c,p])=>`<div style="display:flex;align-items:center;gap:4px"><div style="width:8px;height:8px;border-radius:2px;background:${CAT_COLORS[c]||'#888'}"></div>${c} ${p.toFixed(1)}%</div>`).join('');
+  charts.donut=new Chart(document.getElementById('c-donut'),{type:'doughnut',data:{labels:catE.map(([c])=>c),datasets:[{data:catE.map(([,v])=>v),backgroundColor:catE.map(([c])=>CAT_COLORS[c]||'#888'),borderWidth:2,borderColor:'#fff',hoverOffset:3}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.raw.toFixed(1)}%`}}}}});
+
+  // Ladder
+  const BL=['<1 year','1-5 years','5-10 years','10+ / perpetual'];
+  const BC=['#1D9E75','#378ADD','#BA7517','#D4537E'];
+  const BV=BL.map(k=>{const match=Object.entries(m.maturity_bucket_distribution).find(([key])=>key===k||key.replace(/\s/g,'')==k.replace(/\s/g,''));return match?match[1]:0;});
+  charts.ladder=new Chart(document.getElementById('c-ladder'),{type:'bar',data:{labels:BL,datasets:[{label:'%',data:BV,backgroundColor:BC,borderWidth:0,borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.raw.toFixed(1)}%`}}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%',font:{size:10}},max:100}}}});
+
+  // Bubble
+  charts.bubble=new Chart(document.getElementById('c-bubble'),{type:'bubble',data:{datasets:data.holdings.map(h=>({label:h.instrument.name.split(' ').slice(0,3).join(' '),data:[{x:h.instrument.modified_duration,y:h.instrument.indicative_yield,r:Math.max(5,Math.sqrt(h.weight_pct)*3.5)}],backgroundColor:(CAT_COLORS[h.instrument.category]||'#888')+'99',borderColor:CAT_COLORS[h.instrument.category]||'#888',borderWidth:1}))},options:{responsive:true,maintainAspectRatio:false,layout:{padding:10},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)}% yield, ${ctx.parsed.x.toFixed(1)}y dur`}}},scales:{x:{title:{display:true,text:'Duration (years)',font:{size:10}},grid:{color:'rgba(0,0,0,.05)'},ticks:{font:{size:10}}},y:{title:{display:true,text:'Yield (%)',font:{size:10}},grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>v+'%',font:{size:10}}}}}});
+
+  // Income
+  const incomeD=data.holdings.map(h=>({name:h.instrument.name.length>30?h.instrument.name.slice(0,28)+'…':h.instrument.name,income:Math.round(h.estimated_annual_income_inr),color:CAT_COLORS[h.instrument.category]||'#888'})).sort((a,b)=>b.income-a.income);
+  const ih=Math.max(200,incomeD.length*30+40);
+  document.getElementById('income-wrap').style.height=ih+'px';
+  charts.income=new Chart(document.getElementById('c-income'),{type:'bar',data:{labels:incomeD.map(d=>d.name),datasets:[{label:'Annual income',data:incomeD.map(d=>d.income),backgroundColor:incomeD.map(d=>d.color+'cc'),borderColor:incomeD.map(d=>d.color),borderWidth:1,borderRadius:3}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>' ₹'+ctx.raw.toLocaleString('en-IN')}}},scales:{x:{grid:{color:'rgba(0,0,0,.05)'},ticks:{callback:v=>'₹'+Math.round(v/1000)+'k',font:{size:10}}},y:{grid:{display:false},ticks:{font:{size:10}}}}}});
+}
+
+// ── Tax ─────────────────────────────────────────────────────────────────────
+function renderTax(data){
+  const rows=data.tax_summary.map(ts=>`<tr>
+    <td style="font-weight:500;font-size:12px">${ts.instrument_name.length>38?ts.instrument_name.slice(0,36)+'…':ts.instrument_name}</td>
+    <td><span class="badge ${BADGE_MAP[ts.category]||'badge-gsec'}">${ts.category}</span></td>
+    <td style="text-align:right;font-size:12px">${fmtInr(ts.estimated_annual_income_inr)}</td>
+    <td style="font-size:11px;color:var(--text2)">${ts.tax_treatment}</td>
+  </tr>`).join('');
+  document.getElementById('tab-tax').innerHTML=`
+    <div class="table-wrap">
+      <table class="tax-table">
+        <thead><tr><th>Instrument</th><th>Category</th><th style="text-align:right">Est. income (₹)</th><th>Tax treatment</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+    <div class="tax-note"><strong>India tax notes:</strong> Debt MF gains taxed at slab rate (no LTCG benefit post Apr 2023). G-Sec / SDL coupons taxable at slab; LTCG 10% on capital gains (listed, &gt;1yr). SGB coupon taxable; capital gain exempt on RBI maturity. InvIT/REIT distributions partly exempt. AT1/Tier-2 coupon at slab. MLD: LTCG 10% or STCG 30%. <em>Consult a qualified CA for your specific tax position.</em></div>`;
+}
+
+// ── AI analysis ─────────────────────────────────────────────────────────────
+function renderAI(data){
+  const providerBadgeMap={
+    '[Ollama]'    :['#EEEDFE','#3C3489','🦙 Local · Ollama'],
+    '[Anthropic]' :['#E6F1FB','#0C447C','☁️ Anthropic Claude'],
+    '[OpenAI-compat]':['#E1F5EE','#085041','⚡ OpenAI-compat'],
+  };
+
+  let badge='', text='';
+  if(data.ai_analysis){
+    const match=Object.keys(providerBadgeMap).find(k=>data.ai_analysis.startsWith(k));
+    if(match){
+      const [bg,col,label]=providerBadgeMap[match];
+      badge=`<span class="ai-provider-badge" style="background:${bg};color:${col}">${label}</span>`;
+      text=data.ai_analysis.slice(match.length).trim();
+    } else {
+      text=data.ai_analysis;
+    }
+  }
+
+  const body = text
+    ? text.split(/\n\n+/).filter(Boolean).map(p=>`<p>${p.replace(/\n/g,'<br>')}</p>`).join('')
+    : '<p style="color:var(--text3)">Enable "Include AI analysis" and rebuild to get the LLM narrative.</p>';
+
+  document.getElementById('tab-ai').innerHTML=`
+    <div class="ai-card">
+      <div class="ai-header">
+        <div class="ai-avatar">🤖</div>
+        <div>
+          <div class="ai-title" style="display:flex;align-items:center">AI debt strategist — India markets ${badge}</div>
+          <div class="ai-sub">India fixed income specialist prompt · local or cloud LLM</div>
+        </div>
+      </div>
+      <div class="ai-body">${body}</div>
+    </div>`;
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────
+function switchTab(id,el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.style.display='none');
+  if(el)el.classList.add('active');
+  const panel=document.getElementById('tab-'+id);
+  if(panel)panel.style.display='block';
+}
+
+// ── Boot ──────────────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded',()=>{
+  selectProvider('ollama');
+});
+</script>
+</body>
+</html>
